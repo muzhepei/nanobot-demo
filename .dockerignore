@@ -1,0 +1,13 @@
+.git
+__pycache__
+*.pyc
+.venv
+venv
+.env
+sessions/*.jsonl
+image_show/*.png
+.nanobot
+# 根目录说明文档（skills 下 SKILL.md 须保留）
+/项目结构与功能说明.md
+/阿里云Docker部署.md
+/docker-compose.stack.example.yml

@@ -1,0 +1,46 @@
+# Pylance / Pyright / Based Pyright 共用（Based Pyright 也认 [tool.pyright]）
+# 将「非致命」类型噪声关掉或降级，保留未使用 import/变量与未定义名等更有用的提示
+# 文档: https://docs.basedpyright.com/latest/configuration/config-files/
+
+[tool.pyright]
+include = ["."]
+exclude = [
+    "**/__pycache__",
+    ".nanobot",
+    "sessions",
+    "memory",
+    "image_show",
+]
+pythonVersion = "3.11"
+stubPath = "typings"
+# 比 basedpyright 默认的 recommended/all 宽松；再按需逐项关闭告警
+typeCheckingMode = "basic"
+
+reportMissingTypeArgument = "none"
+reportMissingParameterType = "none"
+reportMissingTypeStubs = "none"
+
+reportUnknownParameterType = "none"
+reportUnknownArgumentType = "none"
+reportUnknownMemberType = "none"
+reportUnknownVariableType = "none"
+reportUnknownLambdaType = "none"
+
+reportAny = "none"
+reportUnusedCallResult = "none"
+reportImplicitStringConcatenation = "none"
+
+reportArgumentType = "none"
+reportAssignmentType = "none"
+reportReturnType = "none"
+reportAttributeAccessIssue = "none"
+
+reportPrivateUsage = "none"
+reportUnnecessaryIsInstance = "none"
+reportUnnecessaryCast = "none"
+reportAssertAlwaysTrue = "none"
+reportSelfClsParameterName = "none"
+
+reportUnusedImport = "warning"
+reportUnusedVariable = "warning"
+reportUndefinedVariable = "error"

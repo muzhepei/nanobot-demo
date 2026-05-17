@@ -1,0 +1,11 @@
+# 【已废弃】旧版双目录构建的 dockerignore。请改用仓库根目录 Dockerfile：
+#   docker build -t chatbi-stock:latest .
+# 可选在本仓库根目录添加 .dockerignore 排除 sessions、image_show 等。
+
+**/.git
+**/__pycache__
+**/*.pyc
+**/.venv
+**/sessions/*.jsonl
+**/image_show/*.png
+**/.nanobot

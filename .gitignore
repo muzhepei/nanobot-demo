@@ -1,0 +1,13 @@
+image_show/
+__pycache__/
+*.pyc
+.venv/
+.env
+.env.local
+sessions/
+.nanobot/
+memory/
+*.log
+.DS_Store
+.idea/
+.vscode/
