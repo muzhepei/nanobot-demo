@@ -117,7 +117,7 @@ def build_assistant_history_entries(
     if text_only:
         entries.append({"role": "assistant", "content": text_only})
     elif images:
-        entries.append({"role": "assistant", "content": "已生成以下图表（见消息内预览与下方画廊）。"})
+        entries.append({"role": "assistant", "content": "已生成以下图表（见对话中的图片消息）。"})
     for path, alt in images:
         entries.append({"role": "assistant", "content": image_file_content(path, alt)})
     gallery_paths = [p for p, _ in images]

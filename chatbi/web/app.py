@@ -75,7 +75,17 @@ _EXAMPLE_PROMPTS = [
     "更新贵州茅台数据到最新",
 ]
 
-_CHAT_INPUT_CSS = """
+_APP_CSS = """
+#chatbi-chatbot {
+    width: 100% !important;
+}
+#chatbi-chatbot .message-wrap,
+#chatbi-chatbot .bubble-wrap {
+    max-width: min(92%, 48rem);
+}
+#chatbi-chatbot .message {
+    line-height: 1.55;
+}
 #chatbi-send-col {
     align-self: stretch !important;
     min-width: 4.25rem !important;
@@ -95,6 +105,108 @@ _CHAT_INPUT_CSS = """
     font-weight: 600;
     padding: 0 0.75rem !important;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+#chatbi-input-row {
+    gap: 0.5rem;
+    align-items: stretch;
+    margin-top: 0.35rem;
+}
+@media (max-width: 768px) {
+    .gradio-container {
+        padding: 0.5rem 0.65rem 1rem !important;
+        max-width: 100% !important;
+    }
+    .gradio-container h1 {
+        font-size: 1.25rem !important;
+        line-height: 1.35 !important;
+    }
+    .gradio-container .prose p {
+        font-size: 0.9rem;
+    }
+    #chatbi-chatbot {
+        min-height: 58vh !important;
+        height: 58vh !important;
+    }
+    #chatbi-chatbot .message-wrap,
+    #chatbi-chatbot .bubble-wrap {
+        max-width: 96%;
+    }
+    #chatbi-send-col {
+        min-width: 3.5rem !important;
+        max-width: 4.25rem !important;
+    }
+    #chatbi-send-btn {
+        border-radius: 12px !important;
+        font-size: 0.95rem;
+    }
+    .examples {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+}
+@media (max-width: 480px) {
+    #chatbi-chatbot {
+        min-height: 54vh !important;
+        height: 54vh !important;
+    }
+    #chatbi-input-row {
+        flex-wrap: nowrap;
+    }
+    #chatbi-send-col {
+        min-width: 3.25rem !important;
+        max-width: 3.75rem !important;
+    }
+}
+"""
+
+# 发送后动态滚到对话最后一条消息（含流式更新期间）
+_SCROLL_TO_LAST_MSG_JS = """
+(_msg, _hist, _sk) => {
+  const scrollToLast = () => {
+    const root = document.getElementById("chatbi-chatbot");
+    if (!root) return;
+    const pane =
+      root.querySelector('[data-testid="bot"]')?.closest('[class*="scroll"]') ||
+      root.querySelector('[class*="scroll"]') ||
+      root.querySelector(".viewport") ||
+      root.querySelector(".bubble-wrap") ||
+      root.querySelector(".wrapper");
+    const candidates = root.querySelectorAll(
+      ".message, [data-testid='user'], [data-testid='bot'], .turn, .bubble"
+    );
+    const last = candidates.length ? candidates[candidates.length - 1] : null;
+    if (last) {
+      last.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
+    if (pane && pane.scrollHeight > pane.clientHeight) {
+      pane.scrollTop = pane.scrollHeight;
+    }
+  };
+  const armObserver = () => {
+    if (window.__chatbiScrollObs) window.__chatbiScrollObs.disconnect();
+    const root = document.getElementById("chatbi-chatbot");
+    if (!root) return;
+    let timer = null;
+    window.__chatbiScrollObs = new MutationObserver(() => {
+      clearTimeout(timer);
+      timer = setTimeout(scrollToLast, 60);
+    });
+    window.__chatbiScrollObs.observe(root, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+    setTimeout(() => {
+      if (window.__chatbiScrollObs) {
+        window.__chatbiScrollObs.disconnect();
+        window.__chatbiScrollObs = null;
+      }
+    }, 20000);
+  };
+  scrollToLast();
+  [80, 200, 450, 900, 1600].forEach((ms) => setTimeout(scrollToLast, ms));
+  armObserver();
+  return [_msg, _hist, _sk];
 }
 """
 
@@ -116,13 +228,13 @@ def _get_bot():
 async def _chat_stream(message: str, history: list, session_key: str):
     message = (message or "").strip()
     if not message:
-        yield history, "", session_key, gr.update()
+        yield history, "", session_key
         return
 
     hist: list[dict] = list(history) if history else []
     hist.append({"role": "user", "content": message})
     hist.append({"role": "assistant", "content": _LOADING_PLACEHOLDER})
-    yield _msg_hist_snapshot(hist), "", session_key, gr.update()
+    yield _msg_hist_snapshot(hist), "", session_key
 
     bot = _get_bot()
     queue: asyncio.Queue[tuple[str, Any]] = asyncio.Queue()
@@ -161,7 +273,7 @@ async def _chat_stream(message: str, history: list, session_key: str):
                 stream_text += str(payload)
                 shown = resolve_markdown_images(stream_text, WORKSPACE)
                 out = hist[:-1] + [{"role": "assistant", "content": shown}]
-                yield _msg_hist_snapshot(out), "", session_key, gr.update()
+                yield _msg_hist_snapshot(out), "", session_key
             elif kind == "end":
                 resuming = bool(payload)
                 if not resuming:
@@ -177,7 +289,7 @@ async def _chat_stream(message: str, history: list, session_key: str):
                 else:
                     shown = _TOOL_WAIT_PLACEHOLDER
                 out = hist[:-1] + [{"role": "assistant", "content": shown}]
-                yield _msg_hist_snapshot(out), "", session_key, gr.update()
+                yield _msg_hist_snapshot(out), "", session_key
             elif kind == "done":
                 break
     finally:
@@ -190,7 +302,7 @@ async def _chat_stream(message: str, history: list, session_key: str):
         else:
             reply = f"**处理出错**：{err}"
         out = hist[:-1] + [{"role": "assistant", "content": reply}]
-        yield _msg_hist_snapshot(out), "", session_key, []
+        yield _msg_hist_snapshot(out), "", session_key
         return
 
     reply_raw = ""
@@ -198,50 +310,41 @@ async def _chat_stream(message: str, history: list, session_key: str):
         reply_raw = (result_box[0].content or "").strip()
     reply_raw = merge_tool_images_into_reply(reply_raw, chart_images)
     reply_resolved = resolve_markdown_images(reply_raw, WORKSPACE)
-    extra, gallery_paths = build_assistant_history_entries(reply_resolved, WORKSPACE)
+    extra, _ = build_assistant_history_entries(reply_resolved, WORKSPACE)
     base = hist[:-1]
     if not extra:
         base.append({"role": "assistant", "content": reply_resolved or "（无正文）"})
-        yield _msg_hist_snapshot(base), "", session_key, []
+        yield _msg_hist_snapshot(base), "", session_key
     else:
         base.extend(extra)
-        yield _msg_hist_snapshot(base), "", session_key, gallery_paths
+        yield _msg_hist_snapshot(base), "", session_key
 
 
 def build_ui() -> gr.Blocks:
     with gr.Blocks(title="ChatBI 股票助手") as demo:
         gr.Markdown(
             "# ChatBI 股票助手（nanobot）\n"
-            "本地 MySQL 行情 + DashScope；**SQL / ARIMA / 布林带** 会自动生成图表，"
-            "在对话中以图片消息展示，并在下方 **图表画廊** 中汇总最近一次回复的图。\n"
+            "本地 MySQL 行情 + DashScope；**SQL / ARIMA / 布林带** 生成的图表会直接在对话中以图片消息展示。\n"
             "助手正文会**流式**显示；调用工具时可能短暂停顿。"
         )
         session_state = gr.State(value=f"chatbi:stock:gradio:{uuid.uuid4().hex[:10]}")
         _cb_kw: dict = {
             "label": "对话",
-            "height": 480,
+            "height": 560,
             "render_markdown": True,
         }
         _cb_params = inspect.signature(gr.Chatbot.__init__).parameters
         if "type" in _cb_params:
             _cb_kw["type"] = "messages"
+        if "autoscroll" in _cb_params:
+            _cb_kw["autoscroll"] = True
         if "buttons" in _cb_params:
             _cb_kw["buttons"] = ["copy"]
         elif "show_copy_button" in _cb_params:
             _cb_kw["show_copy_button"] = True
         if "allow_tags" in _cb_params:
             _cb_kw["allow_tags"] = False
-        with gr.Row():
-            chatbot = gr.Chatbot(**_cb_kw, scale=3)
-            gallery = gr.Gallery(
-                label="图表预览（最近一次助手回复）",
-                columns=2,
-                rows=2,
-                height=480,
-                object_fit="contain",
-                show_label=True,
-                scale=2,
-            )
+        chatbot = gr.Chatbot(**_cb_kw, elem_id="chatbi-chatbot")
         msg = gr.Textbox(
             placeholder="输入股票相关问题，或随便聊聊…",
             label="输入",
@@ -249,7 +352,7 @@ def build_ui() -> gr.Blocks:
             render=False,
         )
         gr.Examples(examples=_EXAMPLE_PROMPTS, inputs=msg, label="示例快捷提问")
-        with gr.Row(equal_height=True):
+        with gr.Row(equal_height=True, elem_id="chatbi-input-row"):
             with gr.Column(scale=5):
                 msg.render()
             with gr.Column(scale=0, min_width=68, elem_id="chatbi-send-col"):
@@ -262,18 +365,21 @@ def build_ui() -> gr.Blocks:
         with gr.Row():
             clear_btn = gr.Button("清空会话（新上下文）")
 
-        def page_load() -> tuple[list, str, str, list]:
+        def page_load() -> tuple[list, str, str]:
             sk = f"chatbi:stock:gradio:{uuid.uuid4().hex[:10]}"
             hist = [{"role": "assistant", "content": WELCOME_TEXT}]
-            return hist, "", sk, []
+            return hist, "", sk
 
-        def clear_session() -> tuple[list, str, str, list]:
+        def clear_session() -> tuple[list, str, str]:
             sk = f"chatbi:stock:gradio:{uuid.uuid4().hex[:10]}"
             hist = [{"role": "assistant", "content": WELCOME_TEXT}]
-            return hist, "", sk, []
+            return hist, "", sk
 
-        _outputs = [chatbot, msg, session_state, gallery]
-        _stream_kwargs = {"show_progress_on": chatbot}
+        _outputs = [chatbot, msg, session_state]
+        _stream_kwargs = {
+            "show_progress_on": chatbot,
+            "js": _SCROLL_TO_LAST_MSG_JS,
+        }
         submit_btn.click(_chat_stream, [msg, chatbot, session_state], _outputs, **_stream_kwargs)
         msg.submit(_chat_stream, [msg, chatbot, session_state], _outputs, **_stream_kwargs)
         clear_btn.click(clear_session, None, _outputs)
@@ -299,7 +405,7 @@ def launch() -> None:
                 server_name=host,
                 server_port=port,
                 share=False,
-                css=_CHAT_INPUT_CSS,
+                css=_APP_CSS,
             )
             return
         except OSError as e:

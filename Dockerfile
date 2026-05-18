@@ -14,10 +14,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     GRADIO_SERVER_NAME=0.0.0.0 \
     GRADIO_SERVER_PORT=7860
 
-# 图表中文渲染（Linux 无微软雅黑，用 Noto / 文泉驿）
+# 图表中文渲染（Noto CJK 即可；文泉驿包较大且部分网络环境易超时）
 RUN apt-get update && apt-get install -y --no-install-recommends \
     fonts-noto-cjk \
-    fonts-wqy-zenhei \
     fontconfig \
     && rm -rf /var/lib/apt/lists/* \
     && fc-cache -f
